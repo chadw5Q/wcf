@@ -192,6 +192,7 @@ describe('handleHuntCheckoutEvent (bank / ACH payments)', () => {
     expect(pending.handled).toBe(false);
     expect((await getReservation(kv, res.id))?.status).toBe('draft');
     expect(sendHuntDepositConfirmationEmails).not.toHaveBeenCalled();
+    expect(publishNtfyNotification).not.toHaveBeenCalled();
 
     const cleared = await handleHuntCheckoutEvent(
       'checkout.session.async_payment_succeeded',
@@ -201,6 +202,11 @@ describe('handleHuntCheckoutEvent (bank / ACH payments)', () => {
     expect(cleared).toEqual({ handled: true, detail: 'deposit_confirmed' });
     expect((await getReservation(kv, res.id))?.status).toBe('deposit_paid');
     expect(sendHuntDepositConfirmationEmails).toHaveBeenCalledTimes(1);
+    expect(publishNtfyNotification).toHaveBeenCalledTimes(1);
+    const push = vi.mocked(publishNtfyNotification).mock.calls[0][0];
+    expect(push.title).toContain('Hunt deposit paid: Ann Hunter');
+    expect(push.message).toContain('by ACH');
+    expect(push.click).toContain('/admin/deposits?list=hunters');
 
     const replay = await handleHuntCheckoutEvent(
       'checkout.session.async_payment_succeeded',
@@ -209,6 +215,7 @@ describe('handleHuntCheckoutEvent (bank / ACH payments)', () => {
     );
     expect(replay.detail).toBe('idempotent_already_deposit_paid');
     expect(sendHuntDepositConfirmationEmails).toHaveBeenCalledTimes(1);
+    expect(publishNtfyNotification).toHaveBeenCalledTimes(1);
   });
 
   it('pushes an alert and leaves the reservation unpaid when ACH fails', async () => {

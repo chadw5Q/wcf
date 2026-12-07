@@ -112,7 +112,13 @@ export async function publishNtfyNotification(options: PublishNtfyOptions): Prom
   const token =
     pick(workerEnv, 'NTFY_ACCESS_TOKEN')?.trim() || pick(workerEnv, 'NTFY_TOKEN')?.trim();
 
-  const title = options.title.slice(0, 250);
+  // HTTP header values must be Latin-1; swap dashes/quotes and drop anything else that would throw.
+  const title = options.title
+    .replace(/[\u2012-\u2015]/g, '-')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[^\x00-\xFF]/g, '')
+    .slice(0, 250);
   const headers = new Headers({
     Title: title,
     'Content-Type': 'text/plain; charset=utf-8',

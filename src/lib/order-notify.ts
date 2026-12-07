@@ -453,6 +453,7 @@ export async function sendOrderNotifications(
   await publishNtfyNotification({
     title: ntfyTitleFor(stage, customerName),
     message: ntfyMessage,
+    ...(stage !== 'inquiry' ? { click: `${siteBase}/admin/deposits` } : {}),
     workerEnv: ctx.workerEnv,
   });
 

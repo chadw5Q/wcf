@@ -2,6 +2,7 @@ import type Stripe from 'stripe';
 import { sendHuntBalanceConfirmationEmails } from './hunt-balance-email';
 import { notifyChadNewHuntReservation, sendHuntDepositConfirmationEmails } from './hunt-deposit-email';
 import { publishNtfyNotification } from './ntfy';
+import { pushHuntDeposit } from './hunt-deposit-push';
 import {
   getReservation,
   markAllBalancesPaid,
@@ -30,9 +31,14 @@ function parseHunterIndex(session: Stripe.Checkout.Session): number | null {
   return n;
 }
 
+function sessionAmountUsd(session: Stripe.Checkout.Session): number {
+  return typeof session.amount_total === 'number' ? session.amount_total / 100 : 0;
+}
+
 async function handleHuntDepositCheckout(
   session: Stripe.Checkout.Session,
-  kv: KVNamespace
+  kv: KVNamespace,
+  workerEnv?: Record<string, unknown>
 ): Promise<HuntWebhookHandleResult> {
   const rid = session.metadata?.reservation_id?.trim();
   if (!rid) {
@@ -62,6 +68,13 @@ async function handleHuntDepositCheckout(
       await sendHuntDepositConfirmationEmails(updated);
       await notifyChadNewHuntReservation(updated);
     }
+    await pushHuntDeposit(updated, {
+      kind: 'paid',
+      railLabel: method === 'stripe_ach' ? 'ACH' : 'card',
+      amountUsd: sessionAmountUsd(session),
+      hunterIndex,
+      workerEnv,
+    });
     return { handled: true, detail: 'hunter_deposit_confirmed' };
   }
 
@@ -82,6 +95,12 @@ async function handleHuntDepositCheckout(
 
   await sendHuntDepositConfirmationEmails(updated);
   await notifyChadNewHuntReservation(updated);
+  await pushHuntDeposit(updated, {
+    kind: 'paid',
+    railLabel: method === 'stripe_ach' ? 'ACH' : 'card',
+    amountUsd: sessionAmountUsd(session),
+    workerEnv,
+  });
 
   return { handled: true, detail: 'deposit_confirmed' };
 }
@@ -155,11 +174,12 @@ async function handleHuntBalanceCheckout(
  */
 export async function handleHuntCheckoutSessionCompleted(
   session: Stripe.Checkout.Session,
-  kv: KVNamespace
+  kv: KVNamespace,
+  workerEnv?: Record<string, unknown>
 ): Promise<HuntWebhookHandleResult> {
   const kind = session.metadata?.hunt_checkout_kind?.trim();
   if (kind === 'deposit' || kind === 'hunter_deposit') {
-    return handleHuntDepositCheckout(session, kv);
+    return handleHuntDepositCheckout(session, kv, workerEnv);
   }
   if (kind === 'balance' || kind === 'hunter_balance') {
     return handleHuntBalanceCheckout(session, kv);
@@ -190,7 +210,7 @@ export async function handleHuntCheckoutEvent(
     eventType === 'checkout.session.completed' ||
     eventType === 'checkout.session.async_payment_succeeded'
   ) {
-    return handleHuntCheckoutSessionCompleted(session, kv);
+    return handleHuntCheckoutSessionCompleted(session, kv, workerEnv);
   }
 
   if (eventType === 'checkout.session.async_payment_failed') {

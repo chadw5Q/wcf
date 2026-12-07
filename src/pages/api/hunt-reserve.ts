@@ -5,6 +5,7 @@ import { computeHuntOrderSummary } from '../../lib/hunt-pricing';
 import { getHuntKvFromLocals } from '../../lib/hunt-kv';
 import { parseHuntReserveRequestBody } from '../../lib/hunt-reserve-body';
 import { createDraftReservation, putReservation } from '../../lib/hunt-reservations';
+import { pushHuntDeposit } from '../../lib/hunt-deposit-push';
 import { getServerEnv } from '../../lib/server-env';
 import { createCheckoutSession, stripeErrorMessage } from '../../lib/stripe';
 
@@ -90,6 +91,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const venmoNote = `WCW deposit — ${lead.lastName} — ${huntYear} — ${reservation.id.slice(0, 8)}`;
 
   if (payRail === 'venmo' || payRail === 'check') {
+    await pushHuntDeposit(reservation, {
+      kind: 'promised',
+      railLabel: payRail === 'venmo' ? 'Venmo' : 'check',
+      amountUsd: listDeposit,
+      workerEnv: locals?.runtime?.env as Record<string, unknown> | undefined,
+    });
     const confirmUrl = `${origin}/hunt/reserve/confirmed?reservation_id=${encodeURIComponent(reservation.id)}&pay=${payRail}`;
     return new Response(
       JSON.stringify({

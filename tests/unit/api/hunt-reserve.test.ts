@@ -11,6 +11,12 @@ vi.mock('../../../src/lib/stripe', () => ({
   stripeErrorMessage: (e: unknown) => (e instanceof Error ? e.message : String(e)),
 }));
 
+const publishNtfy = vi.fn();
+
+vi.mock('../../../src/lib/ntfy', () => ({
+  publishNtfyNotification: (...args: unknown[]) => publishNtfy(...args),
+}));
+
 import { getServerEnv } from '../../../src/lib/server-env';
 import { POST } from '../../../src/pages/api/hunt-reserve';
 
@@ -43,6 +49,7 @@ const validHunter = {
 describe('POST /api/hunt-reserve', () => {
   beforeEach(() => {
     createCheckoutSession.mockReset();
+    publishNtfy.mockReset();
     vi.mocked(getServerEnv).mockImplementation((key: string) =>
       key === 'STRIPE_SECRET_KEY' ? 'sk_test_fake' : undefined
     );
@@ -126,6 +133,11 @@ describe('POST /api/hunt-reserve', () => {
     expect(json.confirmUrl).toContain('pay=venmo');
     expect(json.venmoUrl).toContain('amount=2000.00');
     expect(createCheckoutSession).not.toHaveBeenCalled();
+    expect(publishNtfy).toHaveBeenCalledTimes(1);
+    const push = publishNtfy.mock.calls[0]![0] as { title: string; message: string; click: string };
+    expect(push.title).toBe('Hunt deposit by Venmo (check it): Ann Hunter');
+    expect(push.message).toContain('$2,000.00 promised by Venmo');
+    expect(push.click).toContain('/admin/deposits?list=hunters');
   });
 
   it('check path skips Stripe and saves a group-priced draft', async () => {
@@ -145,6 +157,7 @@ describe('POST /api/hunt-reserve', () => {
     expect(json.confirmUrl).toContain('pay=check');
     expect(json.venmoUrl).toBeUndefined();
     expect(createCheckoutSession).not.toHaveBeenCalled();
+    expect(publishNtfy.mock.calls[0]![0].title).toContain('Hunt deposit by check');
     const saved = JSON.parse((await kv.get(`reservation:${json.reservationId}`)) as string);
     expect(saved.pricingModel).toBe('group_flat');
     expect(saved.totalHuntCost).toBe(9000);
