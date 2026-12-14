@@ -13,6 +13,7 @@ import {
   interestLabel,
   linkOrdersMissingContacts,
   mailtoHref,
+  ordersForContact,
   parseInteractionListQuery,
   phoneHref,
   type InteractionChannel,
@@ -34,6 +35,7 @@ if (kv) {
 }
 const contact = kv && id ? await getContact(kv, id) : null;
 const contactOrders = contact ? orders.filter((order) => order.contactId === contact.id) : [];
+const canDelete = contact ? ordersForContact(contact, orders).length === 0 : false;
 const tel = contact ? phoneHref(contact.phone) : null;
 const mail = contact ? mailtoHref(contact.email) : null;
 const orderIds = new Set(contactOrders.map((order) => order.id));
@@ -400,6 +402,27 @@ const emptyTypeLabel =
             </button>
           </form>
         </details>
+
+        <section class="mt-8 rounded-lg border border-red-200 bg-white p-4 shadow-sm sm:p-6" aria-labelledby="delete-contact-heading">
+          <h2 id="delete-contact-heading" class="text-lg font-semibold text-slate-900">Delete contact</h2>
+          <p id="delete-contact-help" class="mt-1 text-sm text-slate-600">
+            {canDelete
+              ? 'Permanently removes this contact and all of its interactions. This cannot be undone.'
+              : 'This contact has an order, so it cannot be deleted.'}
+          </p>
+          <p id="delete-error" class="mt-4 hidden text-sm text-red-700" role="alert"></p>
+          <button
+            id="delete-contact"
+            type="button"
+            disabled={!canDelete}
+            aria-describedby="delete-contact-help"
+            data-contact-id={contact.id}
+            data-contact-name={contact.name}
+            class="mt-4 inline-flex min-h-12 items-center rounded border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Delete contact
+          </button>
+        </section>
       </>
     )
   }
@@ -469,6 +492,37 @@ const emptyTypeLabel =
       const form = e.currentTarget;
       if (form instanceof HTMLFormElement) {
         void postForm(form, '/api/admin/update-contact', 'edit-error', 'save-contact');
+      }
+    });
+
+    document.getElementById('delete-contact')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      if (!(btn instanceof HTMLButtonElement)) return;
+      const contactId = btn.dataset.contactId?.trim();
+      const name = (btn.dataset.contactName || 'this contact').trim() || 'this contact';
+      if (!contactId) return;
+      const ok = window.confirm(
+        `Delete ${name}?\n\nThis permanently removes the contact and all of its interactions. This cannot be undone.`
+      );
+      if (!ok) return;
+      btn.disabled = true;
+      clearError('delete-error');
+      try {
+        const res = await fetch('/api/admin/delete-contact', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contactId }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (res.ok) {
+          window.location.href = '/admin/contacts';
+          return;
+        }
+        showError('delete-error', body.error || 'Could not delete.');
+        btn.disabled = false;
+      } catch {
+        showError('delete-error', 'Could not delete (network error).');
+        btn.disabled = false;
       }
     });
   </script>

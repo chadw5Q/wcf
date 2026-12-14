@@ -583,6 +583,39 @@ export async function updateContact(
   return contact;
 }
 
+/** Orders that belong to this contact, including unlinked orders that would match it by phone or email. */
+export function ordersForContact(contact: Contact, orders: readonly StoredOrder[]): StoredOrder[] {
+  const referenced = new Set(contact.interactions.map((item) => item.orderId).filter(Boolean));
+  return orders.filter((order) => {
+    if (order.contactId) return order.contactId === contact.id || referenced.has(order.id);
+    if (referenced.has(order.id)) return true;
+    const orderPhone = phoneKey(order.customer.phone ?? '');
+    const orderEmail = emailKey(order.customer.email ?? '');
+    return (
+      (Boolean(contact.phoneKey) && orderPhone === contact.phoneKey) ||
+      (Boolean(contact.emailKey) && orderEmail === contact.emailKey)
+    );
+  });
+}
+
+/** Remove a contact with no orders. Throws 409 when an order is tied to it. */
+export async function deleteContact(kv: KVNamespace, id: string): Promise<void> {
+  const contact = await getContact(kv, id);
+  if (!contact) throw new ContactError('Contact not found.', 404);
+  const tied = ordersForContact(contact, await getAllOrders(kv));
+  if (tied.length > 0) {
+    throw new ContactError(
+      `This contact has ${tied.length === 1 ? 'an order' : `${tied.length} orders`}, so it cannot be deleted.`,
+      409
+    );
+  }
+  if (contact.phoneKey) await releaseIndex(kv, phoneIndexKey(contact.phoneKey), contact.id);
+  if (contact.emailKey) await releaseIndex(kv, emailIndexKey(contact.emailKey), contact.id);
+  await kv.delete(contact.id);
+  const ids = await readIndex(kv);
+  await writeIndex(kv, ids.filter((x) => x !== contact.id));
+}
+
 export async function completeFollowUp(
   kv: KVNamespace,
   contactId: string,

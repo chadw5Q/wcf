@@ -5,6 +5,9 @@ import {
   channelLabel,
   completeFollowUp,
   ContactError,
+  deleteContact,
+  findContactByEmail,
+  findContactByPhone,
   reopenFollowUp,
   contactListQuery,
   filterAndSortInteractions,
@@ -426,6 +429,55 @@ function listedInteraction(
     ...partial,
   };
 }
+
+describe('deleteContact', () => {
+  it('removes a contact with no orders and frees its phone and email', async () => {
+    const kv = memoryKv();
+    const { contact } = await logInteraction(kv, {
+      firstName: 'Gabby',
+      lastName: 'Collins',
+      phone: '(917) 768-7952',
+      email: 'spam@example.com',
+      channel: 'web',
+      summary: 'Sales pitch',
+    });
+
+    await deleteContact(kv, contact.id);
+
+    expect(await getContact(kv, contact.id)).toBeNull();
+    expect(await getAllContacts(kv)).toHaveLength(0);
+    expect(await findContactByPhone(kv, '917-768-7952')).toBeNull();
+    expect(await findContactByEmail(kv, 'spam@example.com')).toBeNull();
+  });
+
+  it('returns 404 for a missing contact', async () => {
+    await expect(deleteContact(memoryKv(), 'contact_missing')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('refuses when an order is linked to the contact', async () => {
+    const kv = memoryKv();
+    const order = sampleOrder({ id: 'order_linked' });
+    await saveOrder(kv, order);
+    const linked = await attachOrderToContact(kv, order);
+
+    await expect(deleteContact(kv, linked.contactId!)).rejects.toMatchObject({ status: 409 });
+    expect(await getContact(kv, linked.contactId!)).not.toBeNull();
+  });
+
+  it('refuses when an unlinked order matches the contact phone', async () => {
+    const kv = memoryKv();
+    const { contact } = await logInteraction(kv, {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      phone: '712-555-0199',
+      channel: 'phone',
+      summary: 'Called',
+    });
+    await saveOrder(kv, sampleOrder({ id: 'order_unlinked', customer: { email: 'other@example.com' } as StoredOrder['customer'] }));
+
+    await expect(deleteContact(kv, contact.id)).rejects.toMatchObject({ status: 409 });
+  });
+});
 
 describe('interaction channels', () => {
   it('labels email and keeps walk-in as a stored, filterable channel', () => {
