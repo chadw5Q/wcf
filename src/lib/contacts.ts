@@ -404,6 +404,10 @@ export async function findContactByEmail(kv: KVNamespace, email: string): Promis
   return findByEmail(kv, email);
 }
 
+export async function findContactByPhone(kv: KVNamespace, phone: string): Promise<Contact | null> {
+  return findByPhone(kv, phone);
+}
+
 /**
  * Find a contact by phone, then email. Phone wins when the two keys point at different people.
  * Fills a blank phone or email. Does not overwrite a name or identifier already stored.

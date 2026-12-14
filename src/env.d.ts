@@ -31,6 +31,8 @@ interface ImportMetaEnv {
   readonly INBOUND_EMAIL_ALLOWLIST?: string;
   /** Set to 1 only to debug a missing Cloudflare DKIM result; leaves crm@ open to spoofed senders. */
   readonly INBOUND_EMAIL_SKIP_DKIM?: string;
+  /** Bearer token for the CRM MCP endpoint (POST /api/mcp). At least 32 characters; the endpoint answers 404 until it is set. */
+  readonly CRM_MCP_TOKEN?: string;
 }
 
 interface ImportMeta {

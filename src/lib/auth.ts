@@ -13,7 +13,7 @@ export function getAdminPassword(): string | undefined {
   return getServerEnv('ADMIN_PASSWORD')?.trim();
 }
 
-function timingSafeEqualStr(a: string, b: string): boolean {
+export function timingSafeEqualStr(a: string, b: string): boolean {
   const x = new TextEncoder().encode(a);
   const y = new TextEncoder().encode(b);
   if (x.length !== y.length) return false;

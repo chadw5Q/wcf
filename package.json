@@ -18,6 +18,8 @@
     "@astrojs/rss": "^4.0.12",
     "@astrojs/sitemap": "^3.4.2",
     "@astrojs/tailwind": "^6.0.2",
+    "@cfworker/json-schema": "^4.1.8",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@stripe/stripe-js": "^7.8.0",
     "@tailwindcss/vite": "^4.1.11",
     "astro": "^5.12.9",
@@ -25,7 +27,8 @@
     "postal-mime": "^2.7.6",
     "resend": "^6.0.1",
     "stripe": "^18.4.0",
-    "tailwindcss": "^4.1.11"
+    "tailwindcss": "^4.1.11",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@astrojs/cloudflare": "^12.6.13",
