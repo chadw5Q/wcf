@@ -30,12 +30,20 @@ function money(n: number): string {
         Pipeline for deposits, tags, portals, waivers, and balances.
       </p>
     </div>
-    <a
-      href="/admin/deposits?list=hunters"
-      class="inline-flex min-h-12 items-center rounded border border-green-700 bg-white px-4 py-2 text-sm font-medium text-green-800 hover:bg-green-50"
-    >
-      Deposits list
-    </a>
+    <div class="flex flex-wrap gap-3">
+      <a
+        href="/admin/deposits?list=hunters"
+        class="inline-flex min-h-12 items-center rounded border border-green-700 bg-white px-4 py-2 text-sm font-medium text-green-800 hover:bg-green-50"
+      >
+        Deposits list
+      </a>
+      <a
+        href="/admin/hunt/new"
+        class="inline-flex min-h-12 items-center rounded bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800"
+      >
+        Add reservation
+      </a>
+    </div>
   </div>
 
   {

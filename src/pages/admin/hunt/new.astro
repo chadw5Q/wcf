@@ -1,0 +1,277 @@
+---
+export const prerender = false;
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { getHuntKvFromLocals } from '../../../lib/hunt-kv';
+import { getHuntWeeksForYear, yearsWithWeekConfig } from '../../../lib/hunt-weeks';
+import { US_STATES } from '../../../lib/us-states';
+
+const kvMissing = !getHuntKvFromLocals(Astro.locals);
+const years = yearsWithWeekConfig();
+const thisYear = new Date().getFullYear();
+const defaultYear = years.includes(thisYear) ? thisYear : years[0];
+const weeksByYear = Object.fromEntries(
+  years.map((y) => [y, (getHuntWeeksForYear(y) ?? []).map((w) => ({ id: w.id, label: w.label }))])
+);
+const defaultWeeks = weeksByYear[defaultYear] ?? [];
+
+const PAY_METHODS = [
+  { value: 'venmo', label: 'Venmo' },
+  { value: 'check', label: 'Check' },
+  { value: 'other', label: 'Cash or other' },
+  { value: 'stripe_card', label: 'Card (Stripe)' },
+  { value: 'stripe_ach', label: 'Bank transfer (Stripe)' },
+];
+
+const input = 'min-h-11 w-full rounded border border-slate-300 px-3 py-2 text-base text-slate-900';
+const label = 'mb-1 block text-xs font-medium text-slate-600';
+---
+
+<AdminLayout title="Add hunt reservation — Admin">
+  <div class="mb-6">
+    <a href="/admin/hunt" class="text-sm text-green-700 hover:text-green-900">← Hunt reservations</a>
+    <h1 class="mt-2 text-2xl font-bold text-slate-900">Add hunt reservation</h1>
+    <p class="mt-1 max-w-2xl text-sm text-slate-600">
+      For bookings made by phone, text, Venmo, or a private guest page. Enter the price you agreed on
+      and anything already paid. The lead hunter is treated as paying for the whole party. No emails
+      are sent.
+    </p>
+  </div>
+
+  {
+    kvMissing && (
+      <div class="mb-6 rounded border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900">
+        <strong>HUNT_KV is not bound.</strong> Reservations can't be saved.
+      </div>
+    )
+  }
+
+  <form
+    id="hunt-create-form"
+    class="max-w-3xl space-y-8"
+    data-weeks={JSON.stringify(weeksByYear)}
+    novalidate
+  >
+    <section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 class="mb-4 text-lg font-semibold text-slate-900">When</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label for="huntYear" class={label}>Hunt year</label>
+          <select id="huntYear" name="huntYear" class={input}>
+            {years.map((y) => <option value={y} selected={y === defaultYear}>{y}</option>)}
+          </select>
+        </div>
+        <div>
+          <label for="weekSelect" class={label}>Week</label>
+          <select id="weekSelect" class={input}>
+            {defaultWeeks.map((w) => <option value={w.id}>{w.label}</option>)}
+            <option value="__custom">Other (type it in)</option>
+          </select>
+        </div>
+        <div id="customWeekWrap" class="hidden sm:col-span-2">
+          <label for="customWeek" class={label}>Describe the dates</label>
+          <input id="customWeek" class={input} placeholder="Gun season, Dec 5–13" />
+        </div>
+      </div>
+    </section>
+
+    <section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 class="mb-1 text-lg font-semibold text-slate-900">Hunters</h2>
+      <p class="mb-4 text-sm text-slate-600">
+        The lead hunter is required. Leave extra rows blank if they don't apply; you can add hunters
+        later from the reservation page.
+      </p>
+      {
+        [0, 1, 2, 3].map((i) => (
+          <fieldset class="js-hunter mb-5 border-t border-slate-100 pt-4 first-of-type:border-t-0 first-of-type:pt-0" data-index={i}>
+            <legend class="mb-2 text-sm font-semibold text-slate-800">
+              {i === 0 ? 'Lead hunter' : `Hunter ${i + 1} (optional)`}
+            </legend>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label class={label} for={`h${i}-first`}>First name</label>
+                <input id={`h${i}-first`} data-field="firstName" class={input} autocomplete="off" />
+              </div>
+              <div>
+                <label class={label} for={`h${i}-last`}>Last name</label>
+                <input id={`h${i}-last`} data-field="lastName" class={input} autocomplete="off" />
+              </div>
+              <div>
+                <label class={label} for={`h${i}-email`}>Email</label>
+                <input id={`h${i}-email`} data-field="email" type="email" class={input} autocomplete="off" />
+              </div>
+              <div>
+                <label class={label} for={`h${i}-phone`}>Phone</label>
+                <input id={`h${i}-phone`} data-field="phone" type="tel" class={input} autocomplete="off" />
+              </div>
+              <div>
+                <label class={label} for={`h${i}-state`}>State</label>
+                <select id={`h${i}-state`} data-field="state" class={input}>
+                  <option value="">Choose…</option>
+                  {US_STATES.map((s) => <option value={s.code}>{s.name}</option>)}
+                </select>
+              </div>
+            </div>
+          </fieldset>
+        ))
+      }
+    </section>
+
+    <section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 class="mb-4 text-lg font-semibold text-slate-900">Price and payments</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label for="totalHuntCost" class={label}>Total price for the party ($)</label>
+          <input id="totalHuntCost" inputmode="decimal" class={input} placeholder="9000" />
+        </div>
+        <div>
+          <label for="totalDeposit" class={label}>Deposit ($)</label>
+          <input id="totalDeposit" inputmode="decimal" class={input} placeholder="2000" />
+        </div>
+      </div>
+      <p id="balanceLine" class="mt-2 text-sm text-slate-600"></p>
+
+      {
+        [
+          { key: 'deposit', title: 'Deposit already received' },
+          { key: 'balance', title: 'Balance already received (paid in full)' },
+        ].map((p) => (
+          <div class="mt-5 rounded border border-slate-200 p-4">
+            <label class="flex items-center gap-2 text-sm font-medium text-slate-900">
+              <input id={`${p.key}Paid`} type="checkbox" class="h-5 w-5" />
+              {p.title}
+            </label>
+            <div id={`${p.key}Details`} class="mt-3 hidden grid gap-3 sm:grid-cols-3">
+              <div>
+                <label for={`${p.key}Method`} class={label}>Paid by</label>
+                <select id={`${p.key}Method`} class={input}>
+                  {PAY_METHODS.map((m) => <option value={m.value}>{m.label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label for={`${p.key}PaidOn`} class={label}>Date received</label>
+                <input id={`${p.key}PaidOn`} type="date" class={input} />
+              </div>
+              <div>
+                <label for={`${p.key}Ref`} class={label}>Note (check #, Venmo note)</label>
+                <input id={`${p.key}Ref`} class={input} />
+              </div>
+            </div>
+          </div>
+        ))
+      }
+    </section>
+
+    <section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+      <label for="notes" class="mb-1 block text-lg font-semibold text-slate-900">Notes</label>
+      <textarea id="notes" rows="3" class={input} placeholder="Reserved buck, guest page, anything else to remember"></textarea>
+    </section>
+
+    <div class="flex flex-wrap items-center gap-4">
+      <button
+        type="submit"
+        class="min-h-12 rounded bg-green-700 px-6 py-2 font-medium text-white hover:bg-green-800 disabled:opacity-60"
+      >
+        Save reservation
+      </button>
+      <p id="create-msg" class="hidden text-sm" role="status"></p>
+    </div>
+  </form>
+
+  <script>
+    type Week = { id: string; label: string };
+    const form = document.getElementById('hunt-create-form') as HTMLFormElement | null;
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const weeksByYear: Record<string, Week[]> = JSON.parse(form?.dataset.weeks ?? '{}');
+
+    const yearSel = $<HTMLSelectElement>('huntYear');
+    const weekSel = $<HTMLSelectElement>('weekSelect');
+    const customWrap = $<HTMLDivElement>('customWeekWrap');
+    const msg = $<HTMLParagraphElement>('create-msg');
+
+    function fillWeeks() {
+      const weeks = weeksByYear[yearSel.value] ?? [];
+      weekSel.replaceChildren(
+        ...weeks.map((w) => new Option(w.label, w.id)),
+        new Option('Other (type it in)', '__custom')
+      );
+      toggleCustom();
+    }
+    function toggleCustom() {
+      customWrap.classList.toggle('hidden', weekSel.value !== '__custom');
+    }
+    yearSel.addEventListener('change', fillWeeks);
+    weekSel.addEventListener('change', toggleCustom);
+
+    const money = (v: string) => Number(v.replace(/[$,\s]/g, ''));
+    const usd = (n: number) =>
+      new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
+    function updateBalance() {
+      const total = money($<HTMLInputElement>('totalHuntCost').value);
+      const dep = money($<HTMLInputElement>('totalDeposit').value || '0');
+      const line = $<HTMLParagraphElement>('balanceLine');
+      line.textContent =
+        Number.isFinite(total) && total > 0 && Number.isFinite(dep)
+          ? `Balance after deposit: ${usd(Math.max(0, total - dep))}`
+          : '';
+    }
+    $('totalHuntCost').addEventListener('input', updateBalance);
+    $('totalDeposit').addEventListener('input', updateBalance);
+
+    for (const key of ['deposit', 'balance']) {
+      const box = $<HTMLInputElement>(`${key}Paid`);
+      box.addEventListener('change', () => {
+        $(`${key}Details`).classList.toggle('hidden', !box.checked);
+      });
+    }
+
+    function show(ok: boolean, text: string) {
+      msg.classList.remove('hidden', 'text-red-600', 'text-green-800');
+      msg.classList.add(ok ? 'text-green-800' : 'text-red-600');
+      msg.textContent = text;
+    }
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const hunters = [...document.querySelectorAll<HTMLFieldSetElement>('.js-hunter')].map((fs) => {
+        const h: Record<string, string> = {};
+        fs.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-field]').forEach((el) => {
+          h[el.dataset.field!] = el.value.trim();
+        });
+        return h;
+      });
+      const val = (id: string) => $<HTMLInputElement>(id).value.trim();
+      const body = {
+        huntYear: Number(yearSel.value),
+        preferredWeek: weekSel.value === '__custom' ? val('customWeek') : weekSel.value,
+        hunters,
+        totalHuntCost: val('totalHuntCost'),
+        totalDeposit: val('totalDeposit') || '0',
+        depositPaid: $<HTMLInputElement>('depositPaid').checked,
+        depositMethod: val('depositMethod'),
+        depositPaidOn: val('depositPaidOn'),
+        depositRef: val('depositRef'),
+        balancePaid: $<HTMLInputElement>('balancePaid').checked,
+        balanceMethod: val('balanceMethod'),
+        balancePaidOn: val('balancePaidOn'),
+        balanceRef: val('balanceRef'),
+        notes: $<HTMLTextAreaElement>('notes').value.trim(),
+      };
+      const btn = form.querySelector('button[type=submit]') as HTMLButtonElement;
+      btn.disabled = true;
+      show(true, 'Saving…');
+      try {
+        const res = await fetch('/api/admin/hunt-create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `Save failed (${res.status})`);
+        window.location.href = `/admin/hunt/${encodeURIComponent(data.reservationId)}`;
+      } catch (err) {
+        btn.disabled = false;
+        show(false, err instanceof Error ? err.message : 'Save failed');
+      }
+    });
+  </script>
+</AdminLayout>
