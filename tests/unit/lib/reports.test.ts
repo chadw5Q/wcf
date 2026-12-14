@@ -4,6 +4,7 @@ import {
   addDaysYmd,
   buildCumulativeSeries,
   countOrderPosts,
+  countOrderQuantity,
   defaultReportRangeYmd,
   filterOrdersByCentralDateRange,
   isYtdRange,
@@ -80,6 +81,26 @@ describe('reports aggregations', () => {
       ],
     });
     expect(countOrderPosts(o)).toBe(20);
+    expect(countOrderQuantity(o)).toBe(22);
+  });
+
+  it('countOrderQuantity counts a bow-stave-only order', () => {
+    const o = makeOrder({
+      id: 'staves',
+      createdAt: '2026-11-23T19:23:00.000Z',
+      status: 'pending',
+      items: [
+        {
+          product: 'Traditional Bow Stave Logs',
+          fieldName: 'bowStave',
+          quantity: 2,
+          unitPrice: 125,
+          lineTotal: 250,
+        },
+      ],
+    });
+    expect(countOrderPosts(o)).toBe(0);
+    expect(countOrderQuantity(o)).toBe(2);
   });
 
   it('summarizeOrdersForReport splits open, fulfilled, and canceled', () => {

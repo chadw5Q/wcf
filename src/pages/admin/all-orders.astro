@@ -4,7 +4,18 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
 import { getAllOrders } from '../../lib/orders';
 import { getOrdersKvFromLocals } from '../../lib/orders-kv';
 import { formatCentralDateTime, formatUsd } from '../../lib/format-order';
-import { countOrderPosts } from '../../lib/reports';
+import { countOrderPosts, countOrderQuantity } from '../../lib/reports';
+import type { StoredOrder } from '../../lib/order-types';
+
+/** Qty for the list. Posts keep the "posts" label; stave-only orders are not called posts. */
+function mobileQtyLabel(order: StoredOrder): string {
+  const total = countOrderQuantity(order);
+  const text = total.toLocaleString('en-US');
+  const posts = countOrderPosts(order);
+  if (posts === total) return `${text} posts`;
+  if (posts === 0) return `${text} ${total === 1 ? 'stave' : 'staves'}`;
+  return text;
+}
 const kv = getOrdersKvFromLocals(Astro.locals);
 const kvMissing = !kv;
 const orders = kv ? await getAllOrders(kv) : [];
@@ -79,7 +90,7 @@ const filtered =
                   {formatUsd(o.discountedSubtotal)}
                 </span>
                 <span class="mt-0.5 block text-sm tabular-nums text-slate-600">
-                  {countOrderPosts(o).toLocaleString('en-US')} posts
+                  {mobileQtyLabel(o)}
                 </span>
               </p>
             </div>
@@ -157,7 +168,7 @@ const filtered =
                 </div>
               </td>
               <td class="px-4 py-3 tabular-nums text-slate-800">
-                {countOrderPosts(o).toLocaleString('en-US')}
+                {countOrderQuantity(o).toLocaleString('en-US')}
               </td>
               <td class="px-4 py-3 font-medium tabular-nums">{formatUsd(o.discountedSubtotal)}</td>
               <td class="px-4 py-3 text-slate-700">

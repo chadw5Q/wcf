@@ -75,6 +75,15 @@ export function countOrderPosts(order: StoredOrder): number {
   return n;
 }
 
+/** Every line quantity, including bow stave logs. */
+export function countOrderQuantity(order: StoredOrder): number {
+  let n = 0;
+  for (const item of order.items) {
+    n += Math.max(0, item.quantity || 0);
+  }
+  return n;
+}
+
 export interface ReportBucket {
   posts: number;
   income: number;
