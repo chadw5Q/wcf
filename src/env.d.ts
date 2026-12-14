@@ -14,6 +14,12 @@ interface ImportMetaEnv {
   readonly HUNT_NOTIFY_EMAIL?: string;
   readonly ADMIN_PASSWORD?: string;
   readonly ADMIN_SESSION_SECRET?: string;
+  /** Cloudflare Zero Trust team domain, e.g. wcf.cloudflareaccess.com. With CF_ACCESS_AUD, replaces password login. */
+  readonly CF_ACCESS_TEAM_DOMAIN?: string;
+  /** Application Audience (AUD) tag of the Access application protecting /admin. */
+  readonly CF_ACCESS_AUD?: string;
+  /** Optional comma-separated admin emails, checked in addition to the Access policy. */
+  readonly ADMIN_EMAILS?: string;
   /** HMAC secret for Cal.com webhooks → /api/webhooks/cal-booking (same as Cal webhook “Secret”). */
   readonly CAL_WEBHOOK_SECRET?: string;
   /** ntfy topic name only (e.g. hedge-order); or use NTFY_TOPIC_URL for a full URL. */
@@ -41,6 +47,8 @@ interface ImportMeta {
 
 declare namespace App {
   interface Locals {
+    /** Set by middleware when the admin is authenticated via Cloudflare Access. */
+    adminEmail?: string;
     runtime?: {
       env: {
         ORDERS_KV?: KVNamespace;

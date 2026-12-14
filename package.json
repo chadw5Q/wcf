@@ -23,6 +23,7 @@
     "@stripe/stripe-js": "^7.8.0",
     "@tailwindcss/vite": "^4.1.11",
     "astro": "^5.12.9",
+    "jose": "^6.2.19",
     "lucide-react": "^0.539.0",
     "postal-mime": "^2.7.6",
     "resend": "^6.0.1",
