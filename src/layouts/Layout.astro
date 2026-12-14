@@ -69,7 +69,20 @@ const localBusiness = {
     longitude: -95.2511,
   },
   priceRange: '$$',
-  areaServed: ['Iowa', 'Missouri', 'Nebraska'],
+  areaServed: [
+    'Southwest Iowa',
+    'Northwest Missouri',
+    'Southeast Nebraska',
+    'Montgomery County, Iowa',
+    'Cass County, Iowa',
+    'Adams County, Iowa',
+    'Adair County, Iowa',
+    'Page County, Iowa',
+    'Taylor County, Iowa',
+    'Union County, Iowa',
+    'Mills County, Iowa',
+    'Fremont County, Iowa',
+  ],
   description:
     'Premium Osage Orange hedge posts for permanent fencing and traditional bow stave logs. Fresh cut in Southwest Iowa.',
 };
@@ -327,6 +340,9 @@ const currentPath = Astro.url.pathname;
         </div>
       </div>
     </footer>
+
+    <!-- Optional content below the footer (e.g. the homepage keyword list) -->
+    <slot name="after-footer" />
 
     <!-- Mobile Menu Script -->
     <script>
