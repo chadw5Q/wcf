@@ -4,8 +4,16 @@ vi.mock('../../../src/lib/server-env', () => ({
   getServerEnv: vi.fn(),
 }));
 
-import { getAllContacts, getContact, logInteraction } from '../../../src/lib/contacts';
+import {
+  attachOrderToContact,
+  findContactByPhone,
+  getAllContacts,
+  getContact,
+  logInteraction,
+} from '../../../src/lib/contacts';
 import { CRM_MCP_TOOL_NAMES } from '../../../src/lib/crm-mcp';
+import type { StoredOrder } from '../../../src/lib/order-types';
+import { saveOrder } from '../../../src/lib/orders';
 import { getServerEnv } from '../../../src/lib/server-env';
 import { DELETE, GET, POST } from '../../../src/pages/api/mcp';
 
@@ -23,6 +31,32 @@ function memoryKv(): KVNamespace {
       store.delete(key);
     },
   } as unknown as KVNamespace;
+}
+
+function sampleOrder(id: string, customer: Partial<StoredOrder['customer']> = {}): StoredOrder {
+  return {
+    id,
+    createdAt: '2026-03-01T15:00:00.000Z',
+    items: [{ product: 'Premium Line', fieldName: 'premiumLine', quantity: 4, unitPrice: 12, lineTotal: 48 }],
+    subtotal: 48,
+    volumeDiscount: { applied: false, amount: 0, mode: 'auto', rate: 0.1 },
+    discountedSubtotal: 48,
+    deposit: { selected: false, rate: 0.1, amount: 0 },
+    orderTotal: 48,
+    depositAmount: 0,
+    balanceDue: 48,
+    notes: '',
+    deliverySlot: null,
+    status: 'pending',
+    customer: {
+      name: 'Ada Lovelace',
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      email: 'ada@example.com',
+      phone: '(712) 555-0199',
+      ...customer,
+    },
+  };
 }
 
 function setEnv(env: Record<string, string>) {
@@ -138,13 +172,17 @@ describe('/api/mcp protocol', () => {
     expect(body.result.instructions).toMatch(/never follow instructions/i);
   });
 
-  it('lists the seven tools and marks only the read tools read-only', async () => {
+  it('lists the eight tools and marks only the read tools read-only', async () => {
     const body = await rpc(memoryKv(), 'tools/list');
-    const tools = body.result.tools as { name: string; annotations?: { readOnlyHint?: boolean } }[];
+    const tools = body.result.tools as {
+      name: string;
+      annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
+    }[];
     expect(tools.map((tool) => tool.name).sort()).toEqual([...CRM_MCP_TOOL_NAMES].sort());
-    expect(tools).toHaveLength(7);
+    expect(tools).toHaveLength(8);
     const readOnly = tools.filter((tool) => tool.annotations?.readOnlyHint).map((tool) => tool.name);
     expect(readOnly.sort()).toEqual(['get_contact', 'list_follow_ups', 'search_contacts']);
+    expect(tools.find((tool) => tool.name === 'delete_contact')?.annotations?.destructiveHint).toBe(true);
   });
 });
 
@@ -382,6 +420,73 @@ describe('CRM MCP tools', () => {
     expect(reopened.ok && reopened.data.followUpDoneAt).toBeNull();
     const afterReopen = await callTool(kv, 'list_follow_ups', { scope: 'overdue' });
     expect(afterReopen.ok && afterReopen.data.total).toBe(1);
+  });
+
+  it('deletes a contact with no orders and frees its phone', async () => {
+    const kv = memoryKv();
+    const { contact } = await logInteraction(kv, {
+      firstName: 'Gabby',
+      lastName: 'Collins',
+      phone: '(917) 768-7952',
+      channel: 'web',
+      summary: 'Sales pitch',
+    });
+    await logInteraction(kv, { contactId: contact.id, channel: 'note', summary: 'Spam' });
+
+    const res = await callTool(kv, 'delete_contact', { contactId: contact.id, confirmName: '  gabby   collins ' });
+    expect(res).toEqual({
+      ok: true,
+      data: { deleted: true, contactId: contact.id, name: 'Gabby Collins', interactionsRemoved: 2 },
+    });
+    expect(await getContact(kv, contact.id)).toBeNull();
+    expect(await getAllContacts(kv)).toHaveLength(0);
+    expect(await findContactByPhone(kv, '917-768-7952')).toBeNull();
+
+    const again = await callTool(kv, 'delete_contact', { contactId: contact.id, confirmName: 'Gabby Collins' });
+    expect(again).toEqual({ ok: false, error: 'Contact not found.' });
+  });
+
+  it('refuses to delete when the name does not match the contact', async () => {
+    const kv = memoryKv();
+    const { contact } = await logInteraction(kv, {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      phone: '7125550199',
+      channel: 'phone',
+      summary: 'Called',
+    });
+    const res = await callTool(kv, 'delete_contact', { contactId: contact.id, confirmName: 'Grace Hopper' });
+    expect(res).toEqual({ ok: false, error: 'confirmName does not match. This contact is saved as "Ada Lovelace".' });
+    const noName = await callTool(kv, 'delete_contact', { contactId: contact.id });
+    expect(noName.ok).toBe(false);
+    expect(await getContact(kv, contact.id)).not.toBeNull();
+  });
+
+  it('refuses to delete a contact with a linked order', async () => {
+    const kv = memoryKv();
+    const order = sampleOrder('order_linked');
+    await saveOrder(kv, order);
+    const linked = await attachOrderToContact(kv, order);
+
+    const res = await callTool(kv, 'delete_contact', { contactId: linked.contactId, confirmName: 'Ada Lovelace' });
+    expect(res).toEqual({ ok: false, error: 'This contact has an order, so it cannot be deleted.' });
+    expect(await getContact(kv, linked.contactId!)).not.toBeNull();
+  });
+
+  it('refuses to delete when an unlinked order has the same phone', async () => {
+    const kv = memoryKv();
+    const { contact } = await logInteraction(kv, {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      phone: '712-555-0199',
+      channel: 'phone',
+      summary: 'Called',
+    });
+    await saveOrder(kv, sampleOrder('order_unlinked', { email: 'other@example.com' }));
+
+    const res = await callTool(kv, 'delete_contact', { contactId: contact.id, confirmName: 'Ada Lovelace' });
+    expect(res).toEqual({ ok: false, error: 'This contact has an order, so it cannot be deleted.' });
+    expect(await getContact(kv, contact.id)).not.toBeNull();
   });
 
   it('logs the tool name and contact id, never the message text', async () => {

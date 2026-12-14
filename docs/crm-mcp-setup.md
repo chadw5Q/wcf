@@ -10,8 +10,9 @@ The tools:
 - `log_interaction`: record a call, email, website message, or note, with an optional follow-up day. Without a contact id it matches an existing contact by phone, then email, and otherwise creates one.
 - `update_contact`: change name, email, phone, interests, or location. Only the fields passed are changed.
 - `complete_follow_up` and `reopen_follow_up`: the same as the buttons on the contact page.
+- `delete_contact`: permanently remove a contact and its interactions. It follows the same rule as the Delete button on the contact page: a contact with an order cannot be deleted, including an order not yet linked that has the same phone or email. The AI must also pass the contact's name, and the delete is refused if it does not match.
 
-There is no tool that deletes, exports everything, sends email, or touches orders and hunt reservations.
+There is no tool that exports everything, sends email, or touches orders and hunt reservations.
 
 The route is [src/pages/api/mcp.ts](../src/pages/api/mcp.ts), on the same `wcf` Worker as the site. The tools are in [src/lib/crm-mcp.ts](../src/lib/crm-mcp.ts) and the token check is in [src/lib/crm-mcp-auth.ts](../src/lib/crm-mcp-auth.ts).
 
@@ -22,7 +23,7 @@ The endpoint answers 404 until the `CRM_MCP_TOKEN` secret is set, so deploying t
 1. Deploy: `npm run deploy`.
 2. Make a token: `openssl rand -hex 32`. It must be at least 32 characters. A shorter one is ignored and the endpoint stays off.
 3. Save it on the Worker: `npx wrangler secret put CRM_MCP_TOKEN`, then paste the token. It takes effect right away.
-4. Check it from a terminal. This should print the seven tools:
+4. Check it from a terminal. This should print the eight tools:
 
    ```bash
    curl -s https://williamscreekfarms.com/api/mcp \
@@ -81,7 +82,7 @@ Each tool call writes one line to **Workers & Pages → wcf → Logs**, for exam
 ## Things to know
 
 - **One write at a time.** A contact is saved as one record with no locking. If a client sends two writes for the same contact at the same moment, one can be lost. The server tells clients to write one at a time, but cannot force them to.
-- **Text from strangers.** Website contact-form messages and forwarded emails are stored in the interaction history, so the AI reads text written by other people. The server tells clients to treat it as data. Be careful when the same AI session also has tools that can send email or change other systems.
+- **Text from strangers.** Website contact-form messages and forwarded emails are stored in the interaction history, so the AI reads text written by other people. The server tells clients to treat it as data. Be careful when the same AI session also has tools that can send email or change other systems. `delete_contact` cannot be undone, so read the approval prompt before allowing it.
 - **Where the data goes.** Names, phone numbers, emails, and message text are sent to whichever AI provider the client uses.
 - **Search and follow-up lists read every contact**, the same as opening the Contacts page.
 - **Claude and ChatGPT apps on web and phone** are not covered. They need an OAuth sign-in, which would be added in `crm-mcp-auth.ts` without changing the URL or the tools.
