@@ -61,7 +61,7 @@ export function buildOrderReceiptHtml(order: StoredOrder): string {
     : '';
 
   const slotBlock = order.deliverySlot?.trim()
-    ? `<p><strong>Delivery / pickup:</strong> ${escapeHtmlText(order.deliverySlot.trim())}</p>`
+    ? `<p><strong>Pickup:</strong> ${escapeHtmlText(order.deliverySlot.trim())}</p>`
     : '';
 
   const discountLabel = receiptDiscountLabel(order.volumeDiscount);

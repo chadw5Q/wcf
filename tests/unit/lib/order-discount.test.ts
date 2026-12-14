@@ -80,6 +80,34 @@ describe('volumeDiscountLabel', () => {
   });
 });
 
+describe('buildStoredOrder volume discount', () => {
+  it('counts bow stave logs toward the 100', () => {
+    const order = buildStoredOrder(
+      {
+        firstName: 'A',
+        lastName: 'B',
+        email: 'a@b.com',
+        phone: '555',
+        notes: null,
+        depositSelected: false,
+        quantities: {
+          premiumLine: 99,
+          premiumCorner: 0,
+          regularLine: 0,
+          regularCorner: 0,
+          discountBin: 0,
+          bowStave: 1,
+        },
+      },
+      'id-v',
+      '2026-01-01T00:00:00.000Z',
+      skuMap
+    );
+    expect(order.volumeDiscount).toMatchObject({ applied: true, mode: 'auto', amount: 210.5 });
+    expect(order.discountedSubtotal).toBe(1894.5);
+  });
+});
+
 describe('rebuildStoredOrder discount override', () => {
   it('persists a percent discount under 100 posts', () => {
     const existing = buildStoredOrder(

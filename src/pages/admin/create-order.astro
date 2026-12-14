@@ -212,7 +212,7 @@ const LINE_ITEM_DISPLAY_ORDER = [
           <div class="space-y-2">
             <label class="flex items-center gap-2">
               <input type="radio" name="discountMode" value="auto" checked />
-              <span>Standard (10% if 100+ posts)</span>
+              <span>Standard (10% at 100+ items)</span>
             </label>
             <label class="flex flex-wrap items-center gap-2">
               <input type="radio" name="discountMode" value="percent" />
@@ -422,7 +422,7 @@ const LINE_ITEM_DISPLAY_ORDER = [
         const unit = prices[key] ?? 0;
         const line = Math.round(qty * unit * 100) / 100;
         subtotal += line;
-        if (key !== 'bowStave') postCount += qty;
+        postCount += qty;
         const lineEl = document.querySelector(`[data-line-total="${key}"]`);
         if (lineEl) lineEl.textContent = formatUsd(line);
       }

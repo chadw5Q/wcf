@@ -26,7 +26,7 @@ const INDEX_KEY = 'order_index';
 const MAX_INDEX_IDS = 5000;
 const MAX_REVISION_LOG = 100;
 const AUTO_VOLUME_RATE = 0.1;
-const AUTO_VOLUME_MIN_POSTS = 100;
+const AUTO_VOLUME_MIN_ITEMS = 100;
 
 const LINE_KEYS: OrderFieldName[] = [
   'premiumLine',
@@ -125,7 +125,7 @@ export function normalizeVolumeDiscount(raw: Partial<VolumeDiscount> | undefined
  */
 export function resolveOrderDiscount(
   subtotal: number,
-  postCount: number,
+  itemCount: number,
   override?: DiscountOverrideInput | null
 ): VolumeDiscount {
   const mode: DiscountMode = override?.mode ?? 'auto';
@@ -149,7 +149,7 @@ export function resolveOrderDiscount(
   }
 
   // auto
-  const volumeApplied = postCount >= AUTO_VOLUME_MIN_POSTS;
+  const volumeApplied = itemCount >= AUTO_VOLUME_MIN_ITEMS;
   const amount = volumeApplied ? Math.round(sub * AUTO_VOLUME_RATE * 100) / 100 : 0;
   return {
     applied: amount > 0,
@@ -219,10 +219,9 @@ export function computeOrderBody(
     throw new Error('Order must include at least one line item.');
   }
 
-  const postCount =
-    q.premiumLine + q.premiumCorner + q.regularLine + q.regularCorner + q.discountBin;
+  const itemCount = LINE_KEYS.reduce((sum, key) => sum + q[key], 0);
   const roundedSub = Math.round(subtotal * 100) / 100;
-  const volumeDiscount = resolveOrderDiscount(roundedSub, postCount, discount ?? { mode: 'auto' });
+  const volumeDiscount = resolveOrderDiscount(roundedSub, itemCount, discount ?? { mode: 'auto' });
   const discountedSubtotal = Math.round((roundedSub - volumeDiscount.amount) * 100) / 100;
 
   const depositAmount =
@@ -257,7 +256,7 @@ export function computeOrderBody(
   };
 }
 
-/** Server-side totals: >= 100 posts (excluding bow stave) → 10% off subtotal (auto mode). */
+/** Server-side totals: >= 100 items (posts and bow staves) → 10% off subtotal (auto mode). */
 export function buildStoredOrder(
   input: BuildOrderInput,
   id: string,

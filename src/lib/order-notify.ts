@@ -80,9 +80,8 @@ function computeOrderTotals(quantities: Record<string, unknown>, skuMap: OrderSk
     subtotal += q[k] * skuMap[k].unitPrice;
   }
 
-  const postCount =
-    q.premiumLine + q.premiumCorner + q.regularLine + q.regularCorner + q.discountBin;
-  const hasVolumeDiscount = postCount >= 100;
+  const itemCount = ORDER_CHECKOUT_KEYS.reduce((sum, k) => sum + q[k], 0);
+  const hasVolumeDiscount = itemCount >= 100;
   const discountAmount = hasVolumeDiscount ? subtotal * 0.1 : 0;
   const finalTotal = subtotal - discountAmount;
 
@@ -307,7 +306,7 @@ export async function sendOrderNotifications(
     <div class="order-details">
       <h2>Order details</h2>
       <pre style="font-family: Arial, sans-serif; white-space: pre-line;">${formatOrderItems()}</pre>
-      ${hasVolumeDiscount ? `<p><strong>Volume discount (10% on posts):</strong> −$${discountAmount.toFixed(2)}</p>` : ''}
+      ${hasVolumeDiscount ? `<p><strong>Volume discount (10%):</strong> −$${discountAmount.toFixed(2)}</p>` : ''}
       <p class="total">Order total: $${finalTotal.toFixed(2)}</p>
       ${
         input.clientOrderTotal != null &&

@@ -65,7 +65,7 @@ export function isYtdRange(fromYmd: string, toYmd: string): boolean {
   return fromYmd === ytd.from && toYmd === ytd.to;
 }
 
-/** Fence posts only (excludes bow stave logs), matching volume-discount rules. */
+/** Fence posts only (excludes bow stave logs). */
 export function countOrderPosts(order: StoredOrder): number {
   let n = 0;
   for (const item of order.items) {

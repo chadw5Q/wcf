@@ -127,14 +127,14 @@ function defaultOrderSkus(): OrderSkuRow[] {
     {
       fieldName: 'regularLine',
       label: 'Regular Line Posts',
-      shortDescription: '3-6" diameter, curvy, smaller or cut last year, 9ft long',
+      shortDescription: '3-6" diameter, curvy or smaller, 9ft long',
       unitPrice: 10,
       soldOut: false,
     },
     {
       fieldName: 'regularCorner',
       label: 'Regular Corner Posts',
-      shortDescription: '8-14" diameter, curvy or cut last year, 9ft long',
+      shortDescription: '8-14" diameter, curvy, 9ft long',
       unitPrice: 15,
       soldOut: false,
     },
